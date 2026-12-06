@@ -9,7 +9,10 @@ import json5
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG_PATH = ROOT / "TV" / "azzj01.json"
+CONFIG_PATHS = (
+    ROOT / "TV" / "dj.json",
+    ROOT / "TV" / "azzj01.json",
+)
 RAW_BASE = "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main"
 SOURCES = [
     ("短剧屋", "XYQHiker/短剧屋.json"),
@@ -19,11 +22,48 @@ SOURCES = [
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; TVbox-Duanju-Updater/1.0)"}
 
 
-def main() -> None:
-    config = json5.loads(CONFIG_PATH.read_text(encoding="utf-8-sig"))
-    if not isinstance(config, dict) or not isinstance(config.get("sites"), list):
-        raise RuntimeError("TV/azzj01.json 缺少有效的 sites 数组")
+def load_config(path: Path) -> dict:
+    data = json5.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or not isinstance(data.get("sites"), list):
+        raise RuntimeError(f"{path.relative_to(ROOT)} 缺少有效的 sites 数组")
+    return data
 
+
+def register_site(config: dict, name: str) -> bool:
+    key = f"xyq_{name}"
+    ext = f"./xyq/{name}.json"
+    entry = {
+        "key": key,
+        "name": f"{name}-短剧",
+        "type": 3,
+        "api": "csp_XYQHiker",
+        "searchable": 1,
+        "quickSearch": 1,
+        "filterable": 1,
+        "ext": ext,
+    }
+    existing = next(
+        (item for item in config["sites"]
+         if isinstance(item, dict) and (item.get("key") == key or item.get("ext") == ext)),
+        None,
+    )
+    if existing is None:
+        config["sites"].append(entry)
+        return True
+
+    before = dict(existing)
+    # Preserve local names and switches; refresh only the rule engine/path.
+    existing["type"] = 3
+    existing["api"] = "csp_XYQHiker"
+    existing["ext"] = ext
+    existing.setdefault("searchable", 1)
+    existing.setdefault("quickSearch", 1)
+    existing.setdefault("filterable", 1)
+    return existing != before
+
+
+def main() -> None:
+    configs = {path: load_config(path) for path in CONFIG_PATHS}
     changed = []
     successful = 0
 
@@ -49,47 +89,25 @@ def main() -> None:
             target.write_text(content, encoding="utf-8")
             changed.append(str(target.relative_to(ROOT)))
 
-        key = f"xyq_{name}"
-        ext = f"./xyq/{name}.json"
-        entry = {
-            "key": key,
-            "name": f"{name}-短剧",
-            "type": 3,
-            "api": "csp_XYQHiker",
-            "searchable": 1,
-            "quickSearch": 1,
-            "filterable": 1,
-            "ext": ext,
-        }
-        existing = next(
-            (item for item in config["sites"]
-             if isinstance(item, dict) and (item.get("key") == key or item.get("ext") == ext)),
-            None,
-        )
-        if existing is None:
-            config["sites"].append(entry)
-            print(f"新增站点：{name}")
-        else:
-            # Update only the engine and rule path; preserve local labels and switches.
-            existing["type"] = 3
-            existing["api"] = "csp_XYQHiker"
-            existing["ext"] = ext
-            existing.setdefault("searchable", 1)
-            existing.setdefault("quickSearch", 1)
-            existing.setdefault("filterable", 1)
+        for config_path, config in configs.items():
+            if register_site(config, name):
+                changed.append(str(config_path.relative_to(ROOT)))
         successful += 1
 
     if successful == 0:
         raise RuntimeError("所有上游规则均获取或校验失败；本次不提交")
 
-    updated_config = json.dumps(config, ensure_ascii=False, indent=4) + "\n"
-    if CONFIG_PATH.read_text(encoding="utf-8-sig") != updated_config:
-        CONFIG_PATH.write_text(updated_config, encoding="utf-8")
-        changed.append("TV/azzj01.json")
+    for path, config in configs.items():
+        updated = json.dumps(config, ensure_ascii=False, indent=4) + "\n"
+        if path.read_text(encoding="utf-8-sig") != updated:
+            path.write_text(updated, encoding="utf-8")
+            relative = str(path.relative_to(ROOT))
+            if relative not in changed:
+                changed.append(relative)
 
     if changed:
         print("更新文件：")
-        for path in changed:
+        for path in sorted(set(changed)):
             print(f" - {path}")
     else:
         print("所有规则均已是最新版本，无需提交。")
