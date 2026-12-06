@@ -162,7 +162,8 @@
             "quickSearch": 1,
             "filterable": 1,
             "ext": "./js/drpy2_暴风资源网.js"
-        },{
+        },
+        {
             "key": "新时代影院-xyq",
             "name": "新时代影院-xyq",
             "type": 3,
@@ -511,6 +512,36 @@
             "quickSearch": 1,
             "filterable": 1,
             "ext": "./xyq/七新影视｜XYQH.json"
+        },
+        {
+            "key": "xyq_短剧屋",
+            "name": "短剧屋-短剧",
+            "type": 3,
+            "api": "csp_XYQHiker",
+            "searchable": 1,
+            "quickSearch": 1,
+            "filterable": 1,
+            "ext": "./xyq/短剧屋.json"
+        },
+        {
+            "key": "xyq_短剧五五",
+            "name": "短剧五五-短剧",
+            "type": 3,
+            "api": "csp_XYQHiker",
+            "searchable": 1,
+            "quickSearch": 1,
+            "filterable": 1,
+            "ext": "./xyq/短剧五五.json"
+        },
+        {
+            "key": "xyq_速剧",
+            "name": "速剧-短剧",
+            "type": 3,
+            "api": "csp_XYQHiker",
+            "searchable": 1,
+            "quickSearch": 1,
+            "filterable": 1,
+            "ext": "./xyq/速剧.json"
         }
     ],
     "parses": [
