@@ -1,0 +1,49 @@
+name: 自动更新短剧接口
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */12 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-short-drama
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: 同步并校验短剧规则
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖
+        run: python -m pip install --disable-pip-version-check requests json5
+
+      - name: 获取并更新短剧规则
+        run: python .github/scripts/update_short_drama.py
+
+      - name: 提交更新
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add TV/xyq TV/azzj01.json
+          if git diff --cached --quiet; then
+            echo "规则没有变化，无需提交。"
+          else
+            git commit -m "自动更新短剧接口规则"
+            git push origin HEAD:main
+          fi
